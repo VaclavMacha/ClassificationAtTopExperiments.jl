@@ -89,7 +89,7 @@ function load_or_run(
             model = materialize(dataset, model_type) |> device
             pars = Flux.params(model)
             if isa(loss_type, MODE)
-                loss = materialize(loss_type, sum(train.targets == 0))
+                loss = materialize(loss_type, sum(train.targets .== 0))
             else
                 loss = materialize(loss_type)
             end

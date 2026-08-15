@@ -588,7 +588,7 @@ function materialize(o::MODE, number_of_covers::Integer)
         cover_logits = s[y .== 0]
         stego_logits = s[y .== 1]
         worst_index = partialsortperm(cover_logits, 1:2, rev = true)
-        AccuracyAtTop.update_buffer!(cover_logits[worst_index], worst_index)
+        AccuracyAtTop.update_buffer!(cover_logits[worst_index], findall(y .== 0)[worst_index])
 
         γ = eicdf(cover_logits, 1-fpr, number_of_covers)
         return mean(softplus.(γ .- stego_logits)) + mean(softplus.(cover_logits .- γ))
