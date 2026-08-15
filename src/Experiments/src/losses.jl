@@ -585,6 +585,8 @@ function materialize(o::MODE, number_of_covers::Integer)
     loss(x, y, model, pars) = loss(y, model(x), pars)
 
     function loss(y, s::AbstractArray, pars)
+        y = vec(y)
+        s = vec(s)
         cover_logits = s[y .== 0]
         stego_logits = s[y .== 1]
         worst_index = partialsortperm(cover_logits, 1:2, rev = true)
