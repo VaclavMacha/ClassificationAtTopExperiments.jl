@@ -1,12 +1,8 @@
-flux_shape(x) = x
-flux_shape(x::AbstractVector) = reshape(x, 1, :)
-function flux_shape(x::AbstractArray{T,3}) where {T}
+default_shape(x) = x
+default_shape(x::AbstractVector) = reshape(x, 1, :)
+function default_shape(x::AbstractArray{T,3}) where {T}
     return reshape(x, size(x, 1), size(x, 2), 1, size(x, 3))
 end
-
-dual_shape(x::AbstractVector) = reshape(x, 1, :)
-dual_shape(x::AbstractMatrix) = x
-dual_shape(x::AbstractArray) = Matrix(Flux.flatten(x))
 
 function _split_inds(inds, at::NTuple{2,AbstractFloat}, ratio::Real=1)
     train, valid, test = splitobs(inds; at, shuffle=true)
@@ -94,7 +90,7 @@ cover_path(::Nsf5) = nsf5dir("full", "cover_jrm.h5")
 stego_path(d::Nsf5Small) = nsf5dir("partial", "nsf5_$(d.payload)_jrm.h5")
 stego_path(d::Nsf5) = nsf5dir("full", "nsf5_$(d.payload)_jrm.h5")
 
-function load(d::AbstractNsf5, reshape_func=flux_shape)
+function load(d::AbstractNsf5, reshape_func=default_shape)
     x_cover = load_hdf5(cover_path(d))
     x_stego = load_hdf5(stego_path(d))
 
@@ -126,9 +122,9 @@ function summary_dataset(d::AbstractNsf5)
     itr, ivl, its = _split_inds(1:n_cover, (d.at_train, d.at_valid))
     jtr, jvl, jts = _split_inds(1:n_stego, (d.at_train, d.at_valid), d.ratio)
 
-    y_train = flux_shape((1:(length(itr)+length(jtr))) .> length(itr))
-    y_valid = flux_shape((1:(length(ivl)+length(jvl))) .> length(ivl))
-    y_test = flux_shape((1:(length(its)+length(jts))) .> length(its))
+    y_train = default_shape((1:(length(itr)+length(jtr))) .> length(itr))
+    y_valid = default_shape((1:(length(ivl)+length(jvl))) .> length(ivl))
+    y_test = default_shape((1:(length(its)+length(jts))) .> length(its))
 
     return summary_dataset(d, y_train, y_valid, y_test)
 end
@@ -206,7 +202,7 @@ function load(d::AbstractJMiPOD)
     end
 
     x = vcat(x_cover, x_stego)
-    y = flux_shape((1:length(x)) .> length(x_cover))
+    y = default_shape((1:length(x)) .> length(x_cover))
 
     # split data
     cover = _split_inds(findall(vec(y) .== 0), (d.at_train, d.at_valid))
@@ -219,9 +215,9 @@ function load(d::AbstractJMiPOD)
     shape = obs_size(d)
 
     return (
-        FileDataset(load_image, shape, x[train], flux_shape(y[train]), true),
-        FileDataset(load_image, shape, x[valid], flux_shape(y[valid]), true),
-        FileDataset(load_image, shape, x[test], flux_shape(y[test]), true),
+        FileDataset(load_image, shape, x[train], default_shape(y[train]), true),
+        FileDataset(load_image, shape, x[valid], default_shape(y[valid]), true),
+        FileDataset(load_image, shape, x[test], default_shape(y[test]), true),
     )
 end
 
@@ -240,7 +236,7 @@ function load(d::JMiPODDebug)
     end
 
     x = vcat(x_cover, x_stego)
-    y = flux_shape((1:length(x)) .> length(x_cover))
+    y = default_shape((1:length(x)) .> length(x_cover))
 
     # split data
     cover = _split_inds(findall(vec(y) .== 0), (d.at_train, d.at_valid))
@@ -251,14 +247,14 @@ function load(d::JMiPODDebug)
     test = vcat(cover[3], stego[3])
 
     shape = obs_size(d)
-    dtr = getobs(FileDataset(load_image, shape, x[train], flux_shape(y[train]), true))
-    dva = getobs(FileDataset(load_image, shape, x[valid], flux_shape(y[valid]), true))
-    dts = getobs(FileDataset(load_image, shape, x[test], flux_shape(y[test]), true))
+    dtr = getobs(FileDataset(load_image, shape, x[train], default_shape(y[train]), true))
+    dva = getobs(FileDataset(load_image, shape, x[valid], default_shape(y[valid]), true))
+    dts = getobs(FileDataset(load_image, shape, x[test], default_shape(y[test]), true))
 
     return (
-        ArrayDataset(flux_shape(dtr.features), flux_shape(dtr.targets)),
-        ArrayDataset(flux_shape(dva.features), flux_shape(dva.targets)),
-        ArrayDataset(flux_shape(dts.features), flux_shape(dts.targets)),
+        ArrayDataset(default_shape(dtr.features), default_shape(dtr.targets)),
+        ArrayDataset(default_shape(dva.features), default_shape(dva.targets)),
+        ArrayDataset(default_shape(dts.features), default_shape(dts.targets)),
     )
 end
 
@@ -271,7 +267,7 @@ abstract type AbstractVisionColor <: AbstractVision end
 
 binarize(y, pos_labels) = in.(y, Ref(pos_labels))
 
-function load(d::AbstractVision, reshape_func=flux_shape)
+function load(d::AbstractVision, reshape_func=default_shape)
     train = load_dataset(d, :train)
     itrain, ivalid = splitobs(1:numobs(train); at=d.at_train, shuffle=true)
     test = load_dataset(d, :test)
@@ -325,7 +321,7 @@ obs_size(::CIFAR20) = (32, 32, 3)
 parse_type(::Val{:CIFAR20}) = CIFAR20
 function load_dataset(::CIFAR20, key::Symbol)
     data = MLDatasets.CIFAR100(Float32, key)
-    return ArrayDataset(data.features, flux_shape(data.targets.coarse))
+    return ArrayDataset(data.features, default_shape(data.targets.coarse))
 end
 
 @kwdef struct CIFAR100 <: AbstractVisionColor
@@ -337,7 +333,7 @@ obs_size(::CIFAR100) = (32, 32, 3)
 parse_type(::Val{:CIFAR100}) = CIFAR100
 function load_dataset(::CIFAR100, key::Symbol)
     data = MLDatasets.CIFAR100(Float32, key)
-    return ArrayDataset(data.features, flux_shape(data.targets.fine))
+    return ArrayDataset(data.features, default_shape(data.targets.fine))
 end
 
 @kwdef struct SVHN2 <: AbstractVisionColor
@@ -363,7 +359,7 @@ function load_dataset(::SVHN2Extra, key::Symbol)
 
         x = cat(d1.features, d2.features; dims=4)
         y = vcat(d1.targets, d2.targets)
-        return ArrayDataset(x, flux_shape(y))
+        return ArrayDataset(x, default_shape(y))
     else
         MLDatasets.SVHN2(Float32, :test)
     end
@@ -384,7 +380,7 @@ end
 parse_type(::Val{:Ember}) = Ember
 emberdir(args...) = datasetsdir("Ember", args...)
 
-function load(d::AbstractEmber, reshape_func=flux_shape)
+function load(d::AbstractEmber, reshape_func=default_shape)
     train = h5open(emberdir("train.h5"), "r") do fid
         return (features = read(fid, "features"), targets = read(fid, "labels"))
     end

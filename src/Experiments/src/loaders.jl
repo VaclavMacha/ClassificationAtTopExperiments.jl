@@ -1,15 +1,7 @@
-function MLUtils.getobs!(buffer::AbstractArray, A::AbstractArray)
-    Base.setindex_shape_check(buffer, size(A)...)
-    copyto!(buffer, A)
-    return buffer
-end
-
-function MLUtils.getobs!(buffer::AbstractArray, A::AbstractArray{<:Any, N}, idx) where N
-    I = ntuple(_ -> :, N-1)
-    src = view(A, I..., idx)
-    copyto!(buffer, src)
-    return buffer
-end
+# `MLUtils.getobs!` 2-/3-arg fallbacks for plain `AbstractArray`s used to be defined here, but
+# MLCore.jl (introduced into the MLUtils ecosystem since this repo was last updated) now
+# provides functionally-identical generic methods with the same signatures — redefining them
+# collided with MLCore's own definitions during precompilation, so they've been removed here.
 
 # ------------------------------------------------------------------------------------------
 # ArrayDataset
@@ -258,10 +250,14 @@ function Base.iterate(d::EvalLoader, iter = 1)
     stop = min(d.batch_size + (iter - 1)*d.batch_size, numobs(d))
     inds = start:stop
 
-    getobs!(d.batch_buffer, d.data, inds)
+    # The final batch is shorter than `d.batch_size` whenever `numobs(d)` isn't evenly
+    # divisible by it (the common case) — only the full-size batches can reuse the
+    # preallocated `batch_buffer` (whose last dimension is fixed at `d.batch_size`); the
+    # ragged tail must bypass it and fetch directly from `d.data` at its own (shorter) size.
     if length(inds) == d.batch_size
+        getobs!(d.batch_buffer, d.data, inds)
         return (inds, d.batch_buffer), iter + 1
     else
-        return (inds, getobs(d.batch_buffer, 1:length(inds))), iter + 1
+        return (inds, getobs(d.data, inds)), iter + 1
     end
 end
